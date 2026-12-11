@@ -35,7 +35,6 @@ final class CartController extends AbstractController
             'total' => $total,
             'cart' => $cart,
         ]);
-        return $this->redirectToRoute('app_accueil');
     }
     #[Route('/add/{id}', name: 'add_to_cart', methods: ['POST','GET'])]
     public function add(int $id, Request $request, ArticleRepository $articleRepository, SessionInterface $session): Response

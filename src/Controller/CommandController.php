@@ -25,6 +25,7 @@ final class CommandController extends AbstractController
         $adresses = $adressRepository->findBy(['user' => $user]);
         $data = [];
         $total = 0;
+        $devliveryFee = 10; // Frais de livraison fixe
         $cart = $session->get('cart', []);
         foreach ($cart as $id => $qty) {
             $article = $articleRepository->find($id);
@@ -33,16 +34,18 @@ final class CommandController extends AbstractController
                 $total += $article->getPrice() * $qty;
             }
         }
+        $total += $devliveryFee; // Ajouter les frais de livraison au total
         $renderData = [
             'adresses' => $adresses,
             'items' => $data,
+            'devliveryFee' => $devliveryFee,
             'total' => $total,
             'cart' => $cart,
         ];
         return $this->render('command/index.html.twig', $renderData);   
     }
     #[Route('/command/purchase', name:'command_purchase', methods: ['POST','GET'])]
-    public function purchase(SessionInterface $session, UserRepository $userRepository, OrderRepository $orderRepository, OrderItemRepository $orderItemRepository): Response
+    public function purchase(SessionInterface $session, UserRepository $userRepository, OrderRepository $orderRepository, OrderItemRepository $orderItemRepository, Request $request): Response
     {   
         $user = $this->getUser();
         if (!$user) {
@@ -50,12 +53,17 @@ final class CommandController extends AbstractController
         }
         $wallet = $user->getWallets()->first();
         $cartTotal = $session->get('cart_total', 0);
+        $adresseId = $request->request->get('addressId');
         if ($wallet->getBalance() < $cartTotal) {
             $this->addFlash('error', 'Solde insuffisant pour effectuer cet achat.');
-            return $this->redirectToRoute('command');
+            return $this->redirectToRoute('get_command');
         }
         if ($cartTotal <= 0) {
             $this->addFlash('error', 'Votre panier est vide.');
+            return $this->redirectToRoute('get_command');
+        }
+        if(empty($adresseId)) {
+            $this->addFlash('error', 'Veuillez ajouter une adresse de livraison avant de passer la commande.');
             return $this->redirectToRoute('get_command');
         }
         $wallet->setBalance($wallet->getBalance() - $cartTotal);
